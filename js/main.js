@@ -15,7 +15,16 @@ const nav = document.querySelector('.site-nav');
 menuButton?.addEventListener('click', () => {
   const expanded = menuButton.getAttribute('aria-expanded') === 'true';
   menuButton.setAttribute('aria-expanded', String(!expanded));
+  menuButton.setAttribute('aria-label', expanded ? 'Открыть меню' : 'Закрыть меню');
   nav.classList.toggle('is-open', !expanded);
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && menuButton.getAttribute('aria-expanded') === 'true') {
+    menuButton.setAttribute('aria-expanded', 'false');
+    menuButton.setAttribute('aria-label', 'Открыть меню');
+    nav.classList.remove('is-open');
+    menuButton.focus();
+  }
 });
 
 const featured = document.querySelector('[data-featured]');
@@ -72,7 +81,7 @@ if (productRoot) {
     ['Назначение', product.category], ['Цвет', product.color], ['Материал верха', product.material],
     ['Особенности конструкции', product.weight], ['Посадка', product.fit], ['Размеры в наличии', product.sizes.join(', ')]
   ];
-  productRoot.innerHTML = `<div class="product-detail-image"><picture><source media="(min-width: 768px)" srcset="${product.image}"><img src="${product.image}" alt="Кроссовки ${product.name}, вид сбоку" width="800" height="650"></picture></div><div class="product-detail-copy"><span class="eyebrow">PACE / ${String(product.id + 1).padStart(2, '0')} · ${product.brand} · ${product.category.toUpperCase()}</span><h1>${product.name}</h1><p class="product-detail-color">${product.color}</p><p class="product-description">${product.description}</p><strong class="detail-price">${formatPrice(product.price)}</strong><div class="detail-sizes"><span>Размеры:</span> ${product.sizes.join(' · ')}</div><a class="button button-dark" href="order.html?product=${product.id}">Оставить заявку →</a><p class="product-note">Наличие и подходящий размер уточним по телефону.</p></div><section class="specs-section"><span class="eyebrow">ХАРАКТЕРИСТИКИ</span><h2>Подробности модели</h2><div class="table-wrapper" tabindex="0" aria-label="Таблица характеристик модели"><table class="product-table"><tbody>${rows.map(([key, value]) => `<tr><th scope="row">${key}</th><td>${value}</td></tr>`).join('')}</tbody></table></div></section>`;
+  productRoot.innerHTML = `<div class="product-detail-image"><picture><source media="(min-width: 768px)" srcset="${product.image}"><img src="${product.image}" alt="Кроссовки ${product.name}, вид сбоку" width="800" height="650"></picture></div><div class="product-detail-copy"><span class="eyebrow">PACE / ${String(product.id + 1).padStart(2, '0')} · ${product.brand} · ${product.category.toUpperCase()}</span><h1>${product.name}</h1><p class="product-detail-color">${product.color}</p><p class="product-description">${product.description}</p><strong class="detail-price">${formatPrice(product.price)}</strong><div class="detail-sizes"><span>Размеры:</span> ${product.sizes.join(' · ')}</div><a class="button button-dark" href="order.html?product=${product.id}">Оставить заявку →</a><p class="product-note">Наличие и подходящий размер уточним по телефону.</p></div><section class="specs-section"><span class="eyebrow">ХАРАКТЕРИСТИКИ</span><h2>Подробности модели</h2><div class="table-wrapper" tabindex="0" aria-label="Таблица характеристик модели"><table class="product-table"><caption class="sr-only">Характеристики модели ${product.name}</caption><tbody>${rows.map(([key, value]) => `<tr><th scope="row">${key}</th><td>${value}</td></tr>`).join('')}</tbody></table></div></section>`;
 }
 
 const orderForm = document.querySelector('#orderForm');
@@ -81,6 +90,18 @@ if (orderForm) {
   const sizeSelect = document.querySelector('#shoeSize');
   const summary = document.querySelector('#orderSummary strong');
   const chosenId = new URLSearchParams(location.search).get('product');
+  const requiredControls = [...orderForm.querySelectorAll('[required]')];
+  const updateFieldValidity = control => {
+    const invalid = !control.checkValidity();
+    if (invalid) control.setAttribute('aria-invalid', 'true');
+    else control.removeAttribute('aria-invalid');
+    const error = document.getElementById(`${control.id}-error`);
+    error?.classList.toggle('is-visible', invalid && orderForm.classList.contains('was-validated'));
+  };
+  requiredControls.forEach(control => {
+    control.addEventListener('input', () => updateFieldValidity(control));
+    control.addEventListener('change', () => updateFieldValidity(control));
+  });
   shoeSelect.insertAdjacentHTML('beforeend', products.map(product => `<option value="${product.id}">${product.name} — ${formatPrice(product.price)}</option>`).join(''));
   const updateSizes = () => {
     const product = products.find(item => item.id === Number(shoeSelect.value));
@@ -95,7 +116,11 @@ if (orderForm) {
   orderForm.addEventListener('submit', event => {
     event.preventDefault();
     orderForm.classList.add('was-validated');
-    if (!orderForm.checkValidity()) return;
+    requiredControls.forEach(updateFieldValidity);
+    if (!orderForm.checkValidity()) {
+      requiredControls.find(control => !control.checkValidity())?.focus();
+      return;
+    }
     document.querySelector('#formSuccess').hidden = false;
     document.querySelector('#formSuccess').textContent = `Спасибо, ${orderForm.elements.name.value}! Заявка на ${shoeSelect.selectedOptions[0].text.split(' — ')[0]}, размер ${sizeSelect.value}, подготовлена. Это демонстрационная форма.`;
     orderForm.reset();
@@ -138,16 +163,17 @@ if (accountForm) {
 
 // Local demo chat with a small FAQ; it does not send messages to a server.
 if (!document.querySelector('.chat-panel')) {
-  document.body.insertAdjacentHTML('beforeend', `<button class="chat-launch" type="button" aria-label="Открыть чат" aria-expanded="false">✉</button><section class="chat-panel" aria-label="Чат с магазином"><div class="chat-head"><div><strong>PACE · поддержка</strong><small>Демо чат магазина</small></div><button class="chat-close" type="button" aria-label="Закрыть чат">×</button></div><div class="chat-messages" aria-live="polite"><div class="chat-message">Привет! Подскажу по моделям, размерам и часам работы.</div></div><form class="chat-form"><input aria-label="Ваше сообщение" placeholder="Напишите вопрос…" required maxlength="300"><button type="submit" aria-label="Отправить сообщение">↑</button></form></section>`);
+  document.body.insertAdjacentHTML('beforeend', `<button class="chat-launch" type="button" aria-label="Открыть чат" aria-controls="chat-panel" aria-expanded="false">✉</button><section class="chat-panel" id="chat-panel" role="dialog" aria-labelledby="chat-title" aria-hidden="true"><div class="chat-head"><div><strong id="chat-title">PACE · поддержка</strong><small>Демо чат магазина</small></div><button class="chat-close" type="button" aria-label="Закрыть чат">×</button></div><div class="chat-messages" aria-live="polite"><div class="chat-message">Привет! Подскажу по моделям, размерам и часам работы.</div></div><form class="chat-form"><label class="sr-only" for="chat-input">Ваше сообщение</label><input id="chat-input" placeholder="Напишите вопрос…" required maxlength="300"><button type="submit" aria-label="Отправить сообщение">↑</button></form></section>`);
   const launch = document.querySelector('.chat-launch');
   const panel = document.querySelector('.chat-panel');
   const chatForm = document.querySelector('.chat-form');
   const chatInput = chatForm.querySelector('input');
   const messages = document.querySelector('.chat-messages');
   const addMessage = (text, who='') => { const item=document.createElement('div'); item.className=`chat-message ${who}`.trim(); item.textContent=text; messages.append(item); messages.scrollTop=messages.scrollHeight; };
-  const closeChat = () => { panel.classList.remove('is-open'); launch.setAttribute('aria-expanded','false'); };
-  launch.addEventListener('click', () => { const open=!panel.classList.contains('is-open'); panel.classList.toggle('is-open',open); launch.setAttribute('aria-expanded',String(open)); if(open) chatInput.focus(); });
+  const closeChat = () => { panel.classList.remove('is-open'); panel.setAttribute('aria-hidden','true'); launch.setAttribute('aria-expanded','false'); launch.focus(); };
+  launch.addEventListener('click', () => { const open=!panel.classList.contains('is-open'); panel.classList.toggle('is-open',open); panel.setAttribute('aria-hidden',String(!open)); launch.setAttribute('aria-expanded',String(open)); if(open) chatInput.focus(); });
   document.querySelector('.chat-close').addEventListener('click',closeChat);
+  panel.addEventListener('keydown', event => { if (event.key === 'Escape') closeChat(); });
   chatForm.addEventListener('submit', event => {
     event.preventDefault(); const question=chatInput.value.trim(); if(!question) return;
     addMessage(question,'user'); chatInput.value='';
